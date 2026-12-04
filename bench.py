@@ -283,6 +283,7 @@ class Result:
     completion_tokens: int | None = None
     tokens_estimated: bool = False
     error: str | None = None
+    content: str = ""                   # response text, kept for QA dumps
 
     @property
     def gen_tps(self) -> float | None:
@@ -394,7 +395,7 @@ async def run_one(client: httpx.AsyncClient, api: ApiConfig, bench: str, body: d
         completion = max(1, round(chars / 4)) if chars else None
         estimated = True
     err = _validate(bench, content, tool_calls)
-    return Result(err is None, latency, ttft, usage.get("prompt_tokens"), completion, estimated, err)
+    return Result(err is None, latency, ttft, usage.get("prompt_tokens"), completion, estimated, err, content)
 
 
 @dataclass
@@ -564,6 +565,32 @@ def render_markdown(runs: list[BenchRun], s: Settings, image_label: str | None, 
     return "\n".join(L) + "\n"
 
 
+def image_responses(runs: list[BenchRun], image_label: str | None) -> dict:
+    """Every measured image-bench response, grouped by API/model, for manual QA."""
+    return {
+        "image": image_label,
+        "results": [
+            {
+                "api": r.api.name,
+                "model": r.api.model,
+                "responses": [
+                    {
+                        "run": i,
+                        "ok": res.ok,
+                        "error": res.error,
+                        "latency_ms": round(res.latency * 1000),
+                        "prompt_tokens": res.prompt_tokens,
+                        "completion_tokens": res.completion_tokens,
+                        "content": res.content,
+                    }
+                    for i, res in enumerate(r.results, 1)
+                ],
+            }
+            for r in runs
+        ],
+    }
+
+
 # --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
@@ -605,6 +632,12 @@ async def main_async() -> None:
         out = HERE / out
     out.write_text(md)
     print(f"\nReport written to {out}")
+
+    image_runs = [r for r in runs if r.bench == "image"]
+    if image_runs:
+        qa_path = out.with_name(out.stem + "-image-responses.json")
+        qa_path.write_text(json.dumps(image_responses(image_runs, image_label), indent=2, ensure_ascii=False) + "\n")
+        print(f"Image responses written to {qa_path}")
 
 
 def main() -> None:
