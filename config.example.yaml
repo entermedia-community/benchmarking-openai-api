@@ -5,7 +5,7 @@ settings:
   warmup: 1 # extra requests sent first and not counted (connection setup, cold cache)
   concurrency: 1 # parallel requests; >1 also measures throughput (req/s)
   timeout: 120 # seconds per request
-  stream: true # needed for time-to-first-token
+  stream: false # needed for time-to-first-token
   max_tokens: 512
   temperature: 0
   image: image.png # path (relative to bench.py) or URL for the image benchmark
